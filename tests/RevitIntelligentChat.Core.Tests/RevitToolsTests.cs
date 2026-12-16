@@ -329,6 +329,81 @@ namespace RevitIntelligentChat.Core.Tests
         }
 
         [Fact]
+        public async Task ExportSheets_PreviewsAndRequiresApprovalAndFolderGrant()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "ric-sheet-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var arguments = new JObject { ["folder"] = dir, ["sheetIds"] = new JArray(22, 23), ["dryRun"] = true };
+                var (denied, deniedGateway, _, _) = Create();
+                Assert.True((await denied.CallAsync("export_sheets", arguments, CancellationToken.None)).IsError);
+                Assert.Empty(deniedGateway.PrepareCalls);
+
+                var policy = new FolderPolicy(new[] { new FolderGrant { Path = dir, Write = true } });
+                var (tools, gateway, confirmations, _) = Create(filePolicy: () => policy);
+                Assert.True(RevitTools.AlwaysAsksConfirmation("export_sheets"));
+                var preview = await tools.CallAsync("export_sheets", arguments, CancellationToken.None);
+                Assert.False(preview.IsError, preview.Text);
+                Assert.Equal(new[] { 22, 23 }, (gateway.PrepareArguments.Single()["sheetIds"] as JArray).Values<int>());
+                Assert.Empty(confirmations.Requests);
+                Assert.Empty(gateway.ApplyCalls);
+
+                arguments.Remove("dryRun");
+                confirmations.Decision = ConfirmationDecision.Rejected;
+                Assert.True((await tools.CallAsync("export_sheets", arguments, CancellationToken.None)).IsDeclined);
+                Assert.Single(confirmations.Requests);
+                Assert.Empty(gateway.ApplyCalls);
+                confirmations.Decision = ConfirmationDecision.Approved;
+                Assert.False((await tools.CallAsync("export_sheets", arguments, CancellationToken.None)).IsError);
+                Assert.Equal("export_sheets", Assert.Single(gateway.ApplyCalls));
+            }
+            finally { Directory.Delete(dir); }
+        }
+
+        [Theory]
+        [InlineData("ОВ-01", "План / этаж 1.", "ОВ-01 — План _ этаж 1")]
+        [InlineData("CON.1", "Sheet", "_CON.1 — Sheet")]
+        public void ExportSheets_GeneratesWindowsSafeNames(string number, string title, string expected) =>
+            Assert.Equal(expected, SheetExportFiles.BaseName(number, title));
+
+        [Fact]
+        public void ExportSheets_PublishesOnlyStandaloneFilesAndNeverOverwrites()
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "ric-export-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var path = Path.Combine(dir, "A — Sheet.pdf");
+                SheetExportFiles.ExportOne(path, stage =>
+                {
+                    File.WriteAllText(Path.Combine(stage, "generated.pdf"), "first");
+                    return true;
+                });
+                Assert.Throws<IOException>(() => SheetExportFiles.ExportOne(path, _ => true));
+                Assert.Equal("first", File.ReadAllText(path));
+
+                var dwg = Path.Combine(dir, "A — Sheet.dwg");
+                Assert.Throws<IOException>(() => SheetExportFiles.ExportOne(dwg, stage =>
+                {
+                    File.WriteAllText(Path.Combine(stage, "sheet.dwg"), "drawing");
+                    File.WriteAllText(Path.Combine(stage, "external.dwg"), "external reference");
+                    return true;
+                }));
+                Assert.False(File.Exists(dwg));
+                Assert.Throws<IOException>(() => SheetExportFiles.ExportOne(dwg, stage =>
+                {
+                    File.WriteAllText(Path.Combine(stage, "sheet.dwg"), "drawing");
+                    File.WriteAllText(dwg, "created during export");
+                    return true;
+                }));
+                Assert.Equal("created during export", File.ReadAllText(dwg));
+                Assert.Empty(Directory.GetDirectories(dir));
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        [Fact]
         public void Profile_IsConfiguredForRevit()
         {
             var profile = RevitProfile.Create();

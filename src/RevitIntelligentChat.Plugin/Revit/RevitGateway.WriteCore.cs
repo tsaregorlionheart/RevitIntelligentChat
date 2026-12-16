@@ -160,6 +160,8 @@ namespace RevitIntelligentChat.Plugin.Revit
                 case "save_document_as": return PrepareSaveDocumentAs(app, args);
                 case "close_document": return PrepareCloseDocument(app, args);
                 case "sync_with_central": return PrepareSyncWithCentral(app, args);
+                case "export_sheets": return PrepareExportSheets(app, args);
+
                 case "export_document": return PrepareExportDocument(app, args);
                 case "purge_unused": return PreparePurgeUnused(app, args);
                 case "manage_worksets": return PrepareManageWorksets(app, args);
@@ -168,7 +170,7 @@ namespace RevitIntelligentChat.Plugin.Revit
             }
         }
 
-        private JObject ApplyWriteOnUiThread(UIApplication app, string tool, RevitWritePlan plan)
+        private JObject ApplyWriteOnUiThread(UIApplication app, string tool, RevitWritePlan plan, System.Threading.CancellationToken cancellation)
         {
             if (plan == null)
                 throw new ToolFailure("No write plan provided.");
@@ -232,6 +234,8 @@ namespace RevitIntelligentChat.Plugin.Revit
                 case "save_document_as": return ApplySaveDocumentAs(app, payload);
                 case "close_document": return ApplyCloseDocument(app, payload);
                 case "sync_with_central": return ApplySyncWithCentral(app, payload);
+                case "export_sheets": return ApplyExportSheets(app, payload, cancellation);
+
                 case "export_document": return ApplyExportDocument(app, payload);
                 case "purge_unused": return ApplyPurgeUnused(app, payload);
                 case "manage_worksets": return ApplyManageWorksets(app, payload);

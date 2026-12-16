@@ -32,7 +32,7 @@ namespace RevitIntelligentChat.Plugin.Revit
             _executor.InvokeAsync(app => PrepareWriteOnUiThread(app, tool, arguments), cancellation);
 
         public Task<JObject> ApplyWriteAsync(string tool, RevitWritePlan plan, CancellationToken cancellation) =>
-            _executor.InvokeAsync(app => ApplyWriteOnUiThread(app, tool, plan), cancellation);
+            _executor.InvokeAsync(app => ApplyWriteOnUiThread(app, tool, plan, cancellation), cancellation);
 
         private RevitReadResult ReadOnUiThread(UIApplication app, string tool, JObject args)
         {

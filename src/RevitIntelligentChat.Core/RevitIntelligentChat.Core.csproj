@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="RevitIntelligentChat.Core.Tests" />
+  </ItemGroup>
+
   <!-- Module part with no dependencies on the Revit API or WPF: Revit tools (RevitTools) and the data model (IRevitGateway).
        The shared chat core is referenced as the NetIntelligentChat.Core package (netstandard2.0), so tests run on any OS.
        Only files from this folder go into the Revit client module; it takes windows and the shared chat as sources from NetIntelligentChat.Sources:

@@ -179,7 +179,7 @@ namespace RevitIntelligentChat.Core.Revit
         private static readonly HashSet<string> AlwaysConfirmed = new HashSet<string>(StringComparer.Ordinal)
         {
             "delete_elements", "delete_cad_imports", "purge_unused", "delete_schedule",
-            "save_document", "save_document_as", "open_document", "close_document", "sync_with_central", "export_document",
+            "save_document", "save_document_as", "open_document", "close_document", "sync_with_central", "export_document", "export_sheets",
         };
 
         public static bool AlwaysAsksConfirmation(string tool) => AlwaysConfirmed.Contains(tool);

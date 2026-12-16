@@ -76,6 +76,22 @@ namespace RevitIntelligentChat.Core.Revit
                     return await WriteAsync("export_document", copy, ct, ToolArgs.Bool(args, "dryRun")).ConfigureAwait(false);
                 });
 
+            yield return WriteTool(g, "export_sheets",
+                "Batch export selected project sheets as one PDF and one DWG per sheet. Specify sheetIds or a literal sheetNumberPrefix (not both). Files are named 'Sheet number — Sheet name'. Existing files are skipped. Always shows a confirmation card before writing; dryRun returns the plan only. Revit 2022 or newer.",
+                ToolArgs.Schema(new JObject
+                {
+                    ["folder"] = Str("Allowed destination folder for both formats"),
+                    ["sheetIds"] = Ids("Explicit ElementIds from list_sheets"),
+                    ["sheetNumberPrefix"] = Str("Export all non-placeholder sheets whose number starts with this text"),
+                    ["dryRun"] = Bool("Preview the proposed filenames without exporting"),
+                }, "folder"),
+                async (args, ct) =>
+                {
+                    var copy = (JObject)args.DeepClone();
+                    copy["folder"] = await AuthorizeWriteFolderAsync((string)copy["folder"], ct).ConfigureAwait(false);
+                    return await WriteAsync("export_sheets", copy, ct, ToolArgs.Bool(args, "dryRun")).ConfigureAwait(false);
+                });
+
             yield return GatewayWrite(g, "purge_unused",
                 "Purge unused families and types from the model (those with no instances in the model). Always confirmed with a card; dryRun shows the list and count. Does not delete views, materials or levels — only families and types.",
                 ToolArgs.Schema(new JObject

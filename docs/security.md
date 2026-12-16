@@ -16,7 +16,7 @@
 
 - **Read-only** (the default when selected by the user): write tools are not included in the model's tool list; an attempted call returns a refusal and is logged (`write-refused`).
 - **With confirmation** (the first-run mode of RevitIntelligentChat): every write call goes through `PrepareWriteAsync` → `ConfirmationRequest` card → `ApplyWriteAsync`. The card contains a title and specific rows (what, where, which values), and for colors — swatches; declining returns `ToolFailure(Declined=true)` without modifying the model.
-- **No confirmations**: available only if the user enabled it in **Settings → General** (profile `OfferUnattendedWrites = true`); not remembered between sessions. Even in this mode, the tools listed below always show a card (`AlwaysConfirmed`): `delete_elements`, `delete_cad_imports`, `purge_unused`, `delete_schedule`, `save_document`, `save_document_as`, `open_document`, `close_document`, `sync_with_central`, `export_document`.
+- **No confirmations**: available only if the user enabled it in **Settings → General** (profile `OfferUnattendedWrites = true`); not remembered between sessions. Even in this mode, the tools listed below always show a card (`AlwaysConfirmed`): `delete_elements`, `delete_cad_imports`, `purge_unused`, `delete_schedule`, `save_document`, `save_document_as`, `open_document`, `close_document`, `sync_with_central`, `export_document`, `export_sheets`.
 - `dryRun=true` runs preparation and shows the plan/card without applying.
 
 ## Data and Privacy
