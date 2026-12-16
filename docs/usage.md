@@ -106,3 +106,24 @@ Available EzRag tools (with the server prefix, e.g. `ezrag_`): search, read file
 - **`MissingMethodException` Newtonsoft.Json error**: means an incompatible 13.x assembly is loaded; the current plugin version compiles against 13.0.1 and uses only compatible methods. If the error persists, check whether the plugin DLL was replaced by an old build.
 - **`Assembly version conflict` for System.Net.Http in the journal**: the warning relates to other add-ins (Revit and third-party plugins); our add-in builds against 4.0.0.0 and does not create this conflict.
 - **Settings/history are not reset**: delete `%LOCALAPPDATA%\RevitIntelligentChat\` with Revit closed (secrets will need to be re-entered afterwards).
+
+### Codex: intermittent certificate errors on Windows
+
+A successful **Check the program** reply does not rule out intermittent
+`SELF_SIGNED_CERT_IN_CHAIN` failures. The model check and the repeated TLS
+checks are different. If the organization's CA is already trusted by Windows,
+use that store **without disabling TLS verification**.
+
+- In Codex's **External engine** settings, add an environment variable
+  `NODE_OPTIONS` with the value `--use-system-ca`. If `NODE_OPTIONS` already
+  exists, append the flag to its existing value rather than replacing it.
+  Save the settings and run **Check the program** again. Start a new chat if
+  an existing session is still using the old engine process.
+- Alternatively, with Revit not running and Codex already selected, run
+  `.\scripts\Set-CodexWindowsCa.ps1` from the repository root. It checks Node.js
+  capability, changes only the Codex environment, and makes a backup of
+  `settings.json` beside the original. It does not import any certificates.
+- Node.js 22.18 supports the flag even though it does not support the
+  `NODE_USE_SYSTEM_CA` environment variable. On versions without the flag,
+  update Node.js. If the CA is not in Windows' trusted store, ask your IT team
+  for the approved configuration instead of skipping certificate checks.
