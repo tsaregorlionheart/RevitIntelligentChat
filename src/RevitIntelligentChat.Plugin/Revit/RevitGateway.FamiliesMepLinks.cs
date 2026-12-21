@@ -279,6 +279,34 @@ namespace RevitIntelligentChat.Plugin.Revit
             return result;
         }
 
+        private RevitReadResult ListMepTypes(UIApplication app, JObject args)
+        {
+            var doc = RequireDoc(app);
+            var kind = (Str(args, "kind", "all") ?? "all").ToLowerInvariant();
+            var filter = Str(args, "name");
+            var groups = new Dictionary<string, Type>
+            {
+                ["duct"] = typeof(DuctType), ["pipe"] = typeof(PipeType),
+                ["conduit"] = typeof(ConduitType), ["cabletray"] = typeof(CableTrayType),
+                ["mechanicalsystem"] = typeof(MechanicalSystemType), ["pipingsystem"] = typeof(PipingSystemType),
+            };
+            if (kind != "all" && !groups.ContainsKey(kind)) throw new ToolFailure("Unknown MEP type group: " + kind);
+            var rows = new List<object[]>();
+            foreach (var group in groups.Where(g => kind == "all" || g.Key == kind))
+            {
+                foreach (var type in new FilteredElementCollector(doc).OfClass(group.Value).Cast<ElementType>())
+                {
+                    if (!string.IsNullOrWhiteSpace(filter) && (type.Name ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var mechanical = type as MechanicalSystemType;
+                    var piping = type as PipingSystemType;
+                    var classification = mechanical != null ? mechanical.SystemClassification.ToString() : piping != null ? piping.SystemClassification.ToString() : "";
+                    var duct = type as DuctType;
+                    rows.Add(new object[] { group.Key, IdValue(type.Id), type.FamilyName ?? "", type.Name ?? "", classification, duct != null ? duct.Shape.ToString() : "" });
+                }
+            }
+            return RevitReadResult.FromTable(new RevitTable("MEP types", new[] { "kind", "typeId", "family", "name", "systemClassification", "shape" }, rows));
+        }
+
         // ---- create_mep_runs ----
 
         private RevitWritePlan PrepareCreateMepRuns(UIApplication app, JObject args)

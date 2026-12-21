@@ -288,6 +288,57 @@ namespace RevitIntelligentChat.Core.Revit
                     ["dryRun"] = Bool("Show the plan without changing the model"),
                 }, "items"));
 
+            yield return GatewayRead(g, "list_mep_types",
+                "List loaded duct, pipe, conduit and cable tray types and mechanical/piping system types, including duct shape and system classification. Use ids to choose the correct run and system type before creating MEP runs.",
+                ToolArgs.Schema(new JObject
+                {
+                    ["kind"] = Enum("Type group (default all)", "all", "duct", "pipe", "conduit", "cableTray", "mechanicalSystem", "pipingSystem"),
+                    ["name"] = Str("Optional name substring"),
+                }));
+
+            yield return GatewayRead(g, "check_mep_network_sizes",
+                "Audit the physically connected duct or pipe network starting at elementId. Checks tees and taps for a branch larger than the run, oversized tees behind reducers, isolated narrowing/widening, unexpected changes along known flow, disconnected ends and connector size/gap mismatches. Supports round, rectangular and flat oval sections. Does not resize elements. Classification and flow direction can be unknown; nearby equipment/accessories are reported as exceptions, not silently ignored. Inspect skipped, truncated and limitations.",
+                ToolArgs.Schema(new JObject
+                {
+                    ["elementId"] = Int("Id of a duct, pipe, fitting or connected MEP component in the network"),
+                    ["domain"] = Enum("Choose duct or pipe for equipment with both domains; auto requires an unambiguous domain", "auto", "duct", "pipe"),
+                    ["maxElements"] = Int("Maximum network elements to inspect, default 2000, maximum 10000"),
+                    ["limit"] = Int("Maximum detailed issues and exceptions returned, default 200, maximum 1000"),
+                    ["tolerancePercent"] = Num("Relative cross-sectional area tolerance in percent, default 5"),
+                    ["accessoryDistanceMm"] = Num("A short connecting duct/pipe up to this length is considered near equipment/accessory, default 1000 mm"),
+                    ["flowPolicy"] = Enum("auto infers supply/collecting orientation from system classification; unknown directions remain unverified", "auto", "increaseAlongFlow", "decreaseAlongFlow", "off"),
+                    ["stopAtEquipment"] = Bool("Stop traversal at equipment and terminals to avoid joining unrelated networks; default true"),
+                }, "elementId"));
+
+            yield return GatewayWrite(g, "create_mep_fittings",
+                "Create physical MEP fittings between explicit free end connectors: elbow, transition and union require two connectors; tee requires three, with the branch connector last; takeoff requires one branch connector and mainElementId of the main duct or pipe. First inspect connectors and geometry. Revit routing preferences and loaded fitting families must support the fitting. Each item reports its created id or an error.",
+                ToolArgs.Schema(new JObject
+                {
+                    ["fittings"] = Array(Object(new[]
+                    {
+                        P("kind", Enum("Fitting type", "elbow", "transition", "union", "tee", "takeoff")),
+                        P("connectors", Array(Object(new[]
+                        {
+                            P("elementId", Int("Owner element id")),
+                            P("connectorId", Int("Free end connector id")),
+                        }, "elementId", "connectorId"), "Two connectors; three for a tee, branch last; one branch connector for a takeoff")),
+                        P("mainElementId", Int("Main duct or pipe id for a takeoff")),
+                    }, "kind", "connectors"), "Fittings to create"),
+                    ["dryRun"] = Bool("Show the plan without changing the model"),
+                }, "fittings"));
+
+            yield return GatewayWrite(g, "create_spaces_from_linked_rooms",
+                "Create MEP spaces from an explicit list of placed rooms in a room-bounding Revit link. Supply the host level and phase explicitly. Room locations are transformed into host coordinates; duplicate spaces and area mismatches abort the whole transaction. Space numbers are assigned by Revit. No airflows are inferred.",
+                ToolArgs.Schema(new JObject
+                {
+                    ["linkInstanceId"] = Int("Host RevitLinkInstance id"),
+                    ["roomIds"] = Ids("Explicit room ids in the linked document, 1–100"),
+                    ["level"] = Str("Host level name or id"),
+                    ["phaseId"] = Int("Host phase element id"),
+                    ["worksetName"] = Str("Optional existing host workset name"),
+                    ["dryRun"] = Bool("Show the plan without changing the model"),
+                }, "linkInstanceId", "roomIds", "level", "phaseId"));
+
             yield return GatewayWrite(g, "create_spaces",
                 "Create MEP spaces on level level at points point (x, y in mm inside a closed loop): optional name and number. Returns ids and placement status.",
                 ToolArgs.Schema(new JObject

@@ -152,13 +152,13 @@ namespace RevitIntelligentChat.Plugin.Revit
         private readonly ConditionalWeakTable<RevitWritePlan, WriteTarget> _writeTargets =
             new ConditionalWeakTable<RevitWritePlan, WriteTarget>();
 
-        private RevitWritePlan PrepareWriteOnUiThread(UIApplication app, string tool, JObject args)
+        private RevitWritePlan PrepareWriteOnUiThread(UIApplication app, string tool, JObject args, CancellationToken ct)
         {
             args = args ?? new JObject();
             var target = tool == "close_document"
                 ? FindDocument(app, Str(args, "document"))
                 : app.ActiveUIDocument?.Document;
-            var plan = PrepareWriteOnUiThreadCore(app, tool, args, target);
+            var plan = PrepareWriteOnUiThreadCore(app, tool, args, target, ct);
             if (plan != null)
                 _writeTargets.Add(plan, new WriteTarget(tool, target));
             return plan;
@@ -177,7 +177,7 @@ namespace RevitIntelligentChat.Plugin.Revit
             return target;
         }
 
-        private RevitWritePlan PrepareWriteOnUiThreadCore(UIApplication app, string tool, JObject args, Document target)
+        private RevitWritePlan PrepareWriteOnUiThreadCore(UIApplication app, string tool, JObject args, Document target, CancellationToken ct)
         {
             switch (tool)
             {
@@ -278,6 +278,13 @@ namespace RevitIntelligentChat.Plugin.Revit
                 case "save_document_as": return PrepareSaveDocumentAs(app, args);
                 case "close_document": return PrepareCloseDocument(target, args);
                 case "sync_with_central": return PrepareSyncWithCentral(app, args);
+                case "paint_faces": return PreparePaintFaces(app, args);
+                case "move_sheet_items": return PrepareMoveSheetItems(app, args);
+                case "create_mep_fittings": return PrepareCreateMepFittings(app, args);
+                case "create_spaces_from_linked_rooms": return PrepareSpacesFromLinkedRooms(app, args);
+                case "create_family_document": return PrepareCreateFamilyDocument(app, args);
+                case "edit_family_document": return PrepareEditFamilyDocument(app, args);
+                case "arrange_annotations": return PrepareArrangeAnnotations(app, args, ct);
                 case "export_document": return PrepareExportDocument(app, args);
                 case "purge_unused": return PreparePurgeUnused(app, args);
                 case "manage_worksets": return PrepareManageWorksets(app, args);
@@ -405,6 +412,13 @@ namespace RevitIntelligentChat.Plugin.Revit
                 case "save_document_as": return ApplySaveDocumentAs(app, payload);
                 case "close_document": return ApplyCloseDocument(app, payload, target);
                 case "sync_with_central": return ApplySyncWithCentral(app, payload);
+                case "paint_faces": return ApplyPaintFaces(app, payload);
+                case "move_sheet_items": return ApplyMoveSheetItems(app, payload);
+                case "create_mep_fittings": return ApplyCreateMepFittings(app, payload);
+                case "create_spaces_from_linked_rooms": return ApplySpacesFromLinkedRooms(app, payload);
+                case "create_family_document": return ApplyCreateFamilyDocument(app, payload);
+                case "edit_family_document": return ApplyEditFamilyDocument(app, payload);
+                case "arrange_annotations": return ApplyArrangeAnnotations(app, payload, ct);
                 case "export_document": return ApplyExportDocument(app, payload);
                 case "purge_unused": return ApplyPurgeUnused(app, payload);
                 case "manage_worksets": return ApplyManageWorksets(app, payload);

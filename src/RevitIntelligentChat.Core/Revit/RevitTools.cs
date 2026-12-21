@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -186,7 +186,7 @@ namespace RevitIntelligentChat.Core.Revit
         private static readonly HashSet<string> AlwaysConfirmed = new HashSet<string>(StringComparer.Ordinal)
         {
             "delete_elements", "delete_cad_imports", "purge_unused", "delete_schedule",
-            "save_document", "save_document_as", "open_document", "close_document", "sync_with_central", "export_document",
+            "save_document", "save_document_as", "open_document", "close_document", "sync_with_central", "export_document", "create_family_document", "edit_family_document",
             "create_project", "create_family", "create_title_block", "export_families", "fix_legacy_takeoff_fittings", "manage_project_parameters",
             "rebuild_piping_systems", "rebuild_curtain_grids", "rebuild_roof_curtain_grids", "recreate_group_type_definitions", "repair_rooms",
             "manage_curtain_mullions", "manage_view_templates", "manage_color_fill_schemes",

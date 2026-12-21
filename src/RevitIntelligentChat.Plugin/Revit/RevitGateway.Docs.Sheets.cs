@@ -176,7 +176,11 @@ namespace RevitIntelligentChat.Plugin.Revit
 
         // ---- duplicate_sheets ----
 
-        private static BoundingBoxXYZ SheetViewportBounds(Document doc, ViewSheet sheet)
+        private static BoundingBoxXYZ SheetViewportBounds(Document doc, ViewSheet sheet) =>
+            TrySheetViewportBounds(doc, sheet) ??
+            new BoundingBoxXYZ { Min = new XYZ(0, 0, 0), Max = new XYZ(FromMm(420), FromMm(297), 0) };
+
+        private static BoundingBoxXYZ TrySheetViewportBounds(Document doc, ViewSheet sheet)
         {
             try
             {
@@ -188,7 +192,7 @@ namespace RevitIntelligentChat.Plugin.Revit
             catch (Exception)
             {
             }
-            return new BoundingBoxXYZ { Min = new XYZ(0, 0, 0), Max = new XYZ(FromMm(420), FromMm(297), 0) };
+            return null;
         }
 
         private RevitWritePlan PrepareDuplicateSheets(UIApplication app, JObject args)
@@ -552,6 +556,76 @@ namespace RevitIntelligentChat.Plugin.Revit
             var result = new JObject { ["applied"] = created.Count > 0, ["created"] = created };
             if (problems.Count > 0) result["problems"] = new JArray(problems.Take(50));
             AddWarnings(result, warnings.Distinct().ToList());
+            return result;
+        }
+
+        private RevitWritePlan PrepareMoveSheetItems(UIApplication app, JObject args)
+        {
+            var doc = RequireDoc(app);
+            var items = Objects(args, "items").ToList();
+            if (items.Count == 0 || items.Count > 100) throw new ToolFailure("Specify between 1 and 100 sheet items.");
+            var ids = new HashSet<long>();
+            var payload = new JArray();
+            var lines = new List<string>();
+            foreach (var item in items)
+            {
+                var id = OptLong(item, "itemId");
+                if (!id.HasValue || item["point"] == null) throw new ToolFailure("Each item requires itemId and point.");
+                if (!ids.Add(id.Value)) throw new ToolFailure("Duplicate itemId: " + id.Value);
+                var element = doc.GetElement(MakeId(id.Value));
+                var viewport = element as Viewport;
+                var schedule = element as ScheduleSheetInstance;
+                if (viewport == null && schedule == null) throw new ToolFailure("Element " + id.Value + " is not a viewport or schedule instance.");
+                if (schedule != null && schedule.IsTitleblockRevisionSchedule) throw new ToolFailure("Title block revision schedules cannot be moved with this tool.");
+                var point = ToXyz(item["point"]);
+                if (Math.Abs(point.Z) > 1e-9) throw new ToolFailure("A sheet point must have z=0.");
+                var before = viewport != null ? viewport.GetBoxCenter() : schedule.Point;
+                payload.Add(new JObject { ["itemId"] = id.Value, ["point"] = item["point"].DeepClone() });
+                lines.Add((viewport != null ? "Viewport " : "Schedule ") + id.Value + ": " + PointJson(before).ToString(Newtonsoft.Json.Formatting.None) + " → " + PointJson(point).ToString(Newtonsoft.Json.Formatting.None) + " mm");
+            }
+            return Plan("Move sheet items: " + payload.Count, lines.Take(20), new JObject { ["items"] = payload });
+        }
+
+        private JObject ApplyMoveSheetItems(UIApplication app, JObject payload)
+        {
+            var doc = RequireDoc(app);
+            var moved = new JArray();
+            var problems = new JArray();
+            List<string> warnings;
+            InTransaction(doc, "RevitIntelligentChat: move sheet items", () =>
+            {
+                foreach (JObject item in (JArray)payload["items"])
+                {
+                    var id = (long)item["itemId"];
+                    using (var sub = new SubTransaction(doc))
+                    {
+                        sub.Start();
+                        try
+                        {
+                            var element = doc.GetElement(MakeId(id));
+                            var viewport = element as Viewport;
+                            var schedule = element as ScheduleSheetInstance;
+                            var point = ToXyz(item["point"]);
+                            if (viewport != null) viewport.SetBoxCenter(point);
+                            else if (schedule != null && !schedule.IsTitleblockRevisionSchedule) schedule.Point = point;
+                            else throw new ToolFailure("Viewport or movable schedule instance not found.");
+                            doc.Regenerate();
+                            var actual = viewport != null ? viewport.GetBoxCenter() : schedule.Point;
+                            if (actual.DistanceTo(point) > 1e-6) throw new ToolFailure("Revit did not place the item at the requested point.");
+                            if (sub.Commit() != TransactionStatus.Committed) throw new ToolFailure("Revit rolled back this move.");
+                            moved.Add(new JObject { ["itemId"] = id, ["point"] = PointJson(actual) });
+                        }
+                        catch (Exception ex)
+                        {
+                            if (sub.GetStatus() == TransactionStatus.Started) sub.RollBack();
+                            problems.Add(new JObject { ["itemId"] = id, ["reason"] = ex.Message });
+                        }
+                    }
+                }
+                return 0;
+            }, out warnings);
+            var result = new JObject { ["applied"] = moved.Count > 0, ["moved"] = moved, ["problems"] = problems };
+            AddWarnings(result, warnings);
             return result;
         }
 
