@@ -53,6 +53,7 @@ namespace RevitIntelligentChat.Plugin.Revit
             {
                 case "get_model_info": return GetModelInfo(app);
                 case "get_active_context": return GetActiveContext(app);
+                case "list_export_setups": return ListExportSetups(app);
                 case "list_documents": return ListDocuments(app);
                 case "compare_models": return CompareModels(app, args, ct);
                 case "list_categories": return ListCategories(app, args);

@@ -1047,7 +1047,7 @@ namespace RevitIntelligentChat.Core.Tests
         public void Catalog_AllToolSchemasAreWellFormed()
         {
             var (tools, _, _, _) = Create();
-            Assert.Equal(175, tools.AllTools.Count);
+            Assert.Equal(176, tools.AllTools.Count);
             Assert.Equal(tools.AllTools.Count, tools.AllTools.Select(t => t.Name).Distinct(StringComparer.Ordinal).Count());
             foreach (var tool in tools.AllTools)
             {

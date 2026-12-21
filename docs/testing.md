@@ -1,5 +1,8 @@
 # Testing and Verification
 
+## Export regression check in an isolated Revit session
+
+Test IFC, DWF and DWFx with a clean copy of a saved project. Compare the document's modified state and undo history before/after a successful export, and check that its output file exists. Repeat with an exporter failure: no model change may be committed. Preview an unknown DWG/DXF/DGN setup name; the tool must reject it and list the available names. These are native Revit tests and are not exercised by Core CI.
 ## Core Automated Tests
 
 `tests/RevitIntelligentChat.Core.Tests` (xUnit, `net10.0`), run:
