@@ -1044,10 +1044,43 @@ namespace RevitIntelligentChat.Core.Tests
         }
 
         [Fact]
-        public void Catalog_AllToolSchemasAreWellFormed()
+        public void FamilyOperationBatch_RejectsMalformedOperationsBeforeRevit()
+        {
+            Assert.Throws<ToolFailure>(() => FamilyOperationBatch.Validate(new JObject()));
+            Assert.Throws<ToolFailure>(() => FamilyOperationBatch.Validate(Parse("{'operations':[{'op':'bad'}]}")));
+            Assert.Throws<ToolFailure>(() => FamilyOperationBatch.Validate(Parse("{'operations':[42]}")));
+            var batch = FamilyOperationBatch.Validate(Parse("{'operations':[{'op':'type','name':'A'},{'op':'remove_types','names':['Old']}]}"));
+            Assert.Equal(new[] { "type", "remove_types" }, batch.Select(row => (string)row["op"]));
+        }
+
+        [Fact]        public async Task PortedTools_UseCodeModeAndKeepFamilyDeletionBehindConfirmation()
+        {
+            var (tools, gateway, confirmations, _) = Create();
+            var provider = new RevitCodeModeToolProvider(tools);
+            var result = await provider.CallAsync("execute", new JObject
+            {
+                ["code"] = "async () => tools.list_export_setups({})",
+            }, CancellationToken.None);
+            Assert.False(result.IsError, result.Text);
+            Assert.Equal(new[] { "list_export_setups" }, gateway.ReadCalls);
+            Assert.True(RevitTools.AlwaysAsksConfirmation("create_family_document"));
+            Assert.True(RevitTools.AlwaysAsksConfirmation("edit_family_document"));
+            Assert.True(RevitTools.AlwaysAsksConfirmation("export_document"));
+            confirmations.Decision = ConfirmationDecision.Rejected;
+            var denied = await provider.CallAsync("execute", new JObject
+            {
+                ["code"] = "async () => tools.edit_family_document({operations:[{op:'remove_types',names:['Old']}]})",
+            }, CancellationToken.None);
+            Assert.True(denied.IsDeclined, denied.Text);
+            Assert.Equal(new[] { "edit_family_document" }, gateway.PrepareCalls);
+            Assert.Single(confirmations.Requests);
+            Assert.Empty(gateway.ApplyCalls);
+        }
+
+        [Fact]        public void Catalog_AllToolSchemasAreWellFormed()
         {
             var (tools, _, _, _) = Create();
-            Assert.Equal(175, tools.AllTools.Count);
+            Assert.Equal(188, tools.AllTools.Count);
             Assert.Equal(tools.AllTools.Count, tools.AllTools.Select(t => t.Name).Distinct(StringComparer.Ordinal).Count());
             foreach (var tool in tools.AllTools)
             {

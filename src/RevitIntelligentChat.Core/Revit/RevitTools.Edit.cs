@@ -13,6 +13,22 @@ namespace RevitIntelligentChat.Core.Revit
         {
             const string g = RevitToolGroups.Edit;
 
+            yield return GatewayRead(g, "list_paintable_faces",
+                "Inspect direct solid faces of an element and return stable face references, area, planar normal and existing painted material. Geometry instances are omitted and reported. Use returned references with paint_faces; references can change when geometry changes.",
+                ToolArgs.Schema(new JObject { ["elementId"] = Int("ElementId to inspect") }, "elementId"));
+
+            yield return GatewayWrite(g, "paint_faces",
+                "Paint or remove paint on explicit face references returned by list_paintable_faces. action=paint requires materialId or materialName; action=remove removes existing paint. This changes actual face materials, not view graphics. Use dryRun to inspect the plan.",
+                ToolArgs.Schema(new JObject
+                {
+                    ["elementId"] = Int("Owner element id"),
+                    ["faceReferences"] = Strs("Stable face references from list_paintable_faces"),
+                    ["action"] = Enum("Operation", "paint", "remove"),
+                    ["materialId"] = Int("Material id for paint"),
+                    ["materialName"] = Str("Material name for paint"),
+                    ["dryRun"] = Bool("Show the plan without changing the model"),
+                }, "elementId", "faceReferences", "action"));
+
             yield return GatewayWrite(g, "set_parameters",
                 "Write parameter values on elements (instances or types) in one transaction with a confirmation card. The parameter is searched by name, BuiltInParameter (e.g. ALL_MODEL_MARK) or shared parameter GUID; the parameter type is detected automatically (instance or type). The value is in Revit project display units (number or string) unless raw=true on the item: then value is the exact Revit storage value (internal units for Double, e.g. feet/radians; integer as is), which is useful for copying values between models. clear=true clears the value. After writing, values are read back; the answer contains applied items and errors. Accepts items or a set sN with columns elementId (id), parameter, value (and clear).",
                 ToolArgs.Schema(new JObject

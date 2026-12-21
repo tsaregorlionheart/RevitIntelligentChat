@@ -591,11 +591,11 @@ namespace RevitIntelligentChat.Plugin.Revit
                 {
                 }
                 if (viewports.Count == 0)
-                {
                     rows.Add(new object[] { IdValue(sheet.Id), sheet.SheetNumber ?? "", sheet.Name ?? "", "noViewports", 0L, 0L, "The sheet has no viewports" });
-                    continue;
-                }
-                var sheetBounds = SheetViewportBounds(doc, sheet);
+                var sheetBounds = TrySheetViewportBounds(doc, sheet);
+                if (sheetBounds == null && rows.Count < limit)
+                    rows.Add(new object[] { IdValue(sheet.Id), sheet.SheetNumber ?? "", sheet.Name ?? "",
+                        "sheetBoundsUnavailable", 0L, 0L, "No usable title block. Outside-sheet checks were skipped." });
                 for (var i = 0; i < viewports.Count && rows.Count < limit; i++)
                 {
                     var box = viewports[i].Item3;
@@ -629,6 +629,44 @@ namespace RevitIntelligentChat.Plugin.Revit
                                 Round(ToMm(Math.Min(overlapX, overlapY)), 1) + " mm",
                             });
                         }
+                    }
+                }
+                var schedules = new List<(long Id, long ViewId, BoundingBoxXYZ Bounds)>();
+                foreach (var schedule in new FilteredElementCollector(doc, sheet.Id).OfClass(typeof(ScheduleSheetInstance)).Cast<ScheduleSheetInstance>())
+                {
+                    if (rows.Count >= limit) break;
+                    if (schedule.IsTitleblockRevisionSchedule) continue;
+                    BoundingBoxXYZ bounds = null;
+                    try { bounds = schedule.get_BoundingBox(sheet); }
+                    catch (Exception) { }
+                    if (bounds == null)
+                    {
+                        rows.Add(new object[] { IdValue(sheet.Id), sheet.SheetNumber ?? "", sheet.Name ?? "",
+                            "scheduleBoundsUnavailable", IdValue(schedule.Id), IdValue(schedule.ScheduleId), "Schedule bounds unavailable; inspect the sheet manually." });
+                        continue;
+                    }
+                    schedules.Add((IdValue(schedule.Id), IdValue(schedule.ScheduleId), bounds));
+                }
+                for (var i = 0; i < schedules.Count && rows.Count < limit; i++)
+                {
+                    var item = schedules[i];
+                    var box = item.Bounds;
+                    if (sheetBounds != null && (box.Min.X < sheetBounds.Min.X - 1e-4 || box.Min.Y < sheetBounds.Min.Y - 1e-4
+                        || box.Max.X > sheetBounds.Max.X + 1e-4 || box.Max.Y > sheetBounds.Max.Y + 1e-4))
+                        rows.Add(new object[] { IdValue(sheet.Id), sheet.SheetNumber ?? "", sheet.Name ?? "",
+                            "outsideSheet", item.Id, item.ViewId, "Schedule extends outside the title block bounds." });
+
+                    var neighbors = viewports.Select(v => (Kind: "viewport", Id: v.Item1, Bounds: v.Item3))
+                        .Concat(schedules.Skip(i + 1).Select(other => (Kind: "schedule", other.Id, other.Bounds)));
+                    foreach (var other in neighbors)
+                    {
+                        if (rows.Count >= limit) break;
+                        var overlapX = Math.Min(box.Max.X, other.Bounds.Max.X) - Math.Max(box.Min.X, other.Bounds.Min.X);
+                        var overlapY = Math.Min(box.Max.Y, other.Bounds.Max.Y) - Math.Max(box.Min.Y, other.Bounds.Min.Y);
+                        if (overlapX > 1e-4 && overlapY > 1e-4)
+                            rows.Add(new object[] { IdValue(sheet.Id), sheet.SheetNumber ?? "", sheet.Name ?? "",
+                                "overlapSchedule", item.Id, item.ViewId, "Schedule overlaps " + other.Kind + " " + other.Id +
+                                " by " + Round(ToMm(Math.Min(overlapX, overlapY)), 1) + " mm" });
                     }
                 }
             }

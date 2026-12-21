@@ -1,5 +1,13 @@
 # Testing and Verification
 
+## Manual regression checks for the authoring port
+
+Core and compile checks do not start Autodesk Revit. Use disposable files copied to a test folder and a Revit session with no production model open.
+
+- Before and after IFC, DWF and DWFx exports, check that Revit produced the expected file and that the document's modified state and undo history are unchanged. Test an exporter failure separately; a false return must not commit or be reported as success. For DWG/DXF/DGN, verify an invalid setup is rejected in preview and a saved setup is applied.
+- In Code Mode, preview an edit in an open RFA. Reject a removal and check no change occurs. Switch or re-open the file between preview and apply, and check the stale plan is refused. Revit remains the final validator for formula, connector and geometry compatibility.
+- Preview annotation layout on a small cropped view and verify actual overlaps after applying. On a dense view confirm the operation terminates or reports its cooperative time limit; cancel before applying and verify no changes. Family labels use known names for estimates (e.g. "Длина полки", "Полка", "Расход воздуха снизу", "Имя системы снизу"); custom label geometry may require manual checks.
+- Verify face paint, item movement, linked-room spaces and fittings on test models. Check that override_graphics changes only specified fields and that reset clears only direct overrides on the approved targets.
 ## Core Automated Tests
 
 `tests/RevitIntelligentChat.Core.Tests` (xUnit, `net10.0`), run:

@@ -1131,9 +1131,9 @@ namespace RevitIntelligentChat.Plugin.Revit
             return match != null ? match.Id : null;
         }
 
-        private static OverrideGraphicSettings BuildOverrideSettings(Document doc, JObject obj)
+        private static OverrideGraphicSettings BuildOverrideSettings(Document doc, JObject obj, OverrideGraphicSettings current = null)
         {
-            var ogs = new OverrideGraphicSettings();
+            var ogs = current ?? new OverrideGraphicSettings();
             if (obj == null)
                 return ogs;
             var colorText = Str(obj, "color");
@@ -1414,15 +1414,21 @@ namespace RevitIntelligentChat.Plugin.Revit
                 if (args["color"].Type != JTokenType.Null && !TryParseHexColor((string)args["color"], out r, out g, out b))
                     throw new ToolFailure("color must be in #RRGGBB format.");
             }
+            var reset = Bool(args, "reset", false);
+            var hasChange = new[] { "color", "transparency", "halftone" }.Any(k => args[k] != null && args[k].Type != JTokenType.Null);
+            if (reset == hasChange)
+                throw new ToolFailure("Pass either reset=true or one or more of color, transparency and halftone.");
             var lines = new List<string> { "View: «" + view.Name + "»" };
             if (elementIds.Count > 0) lines.Add("Elements: " + elementIds.Count);
             if (categories.Count > 0) lines.Add("Categories: " + string.Join(", ", categories.Select(c => Category.GetCategory(doc, c)?.Name ?? c.ToString())));
-            lines.Add("Override: color " + (Str(args, "color") ?? "unchanged") + ", transparency " + (args["transparency"] != null ? args["transparency"].ToString() : "unchanged") + ", halftone " + (args["halftone"] != null ? args["halftone"].ToString() : "unchanged"));
+            if (reset) lines.Add("Clear direct overrides on selected targets.");
+            else lines.Add("Override: color " + (Str(args, "color") ?? "unchanged") + ", transparency " + (args["transparency"] != null ? args["transparency"].ToString() : "unchanged") + ", halftone " + (args["halftone"] != null ? args["halftone"].ToString() : "unchanged"));
             return Plan("Override graphics in view", lines, new JObject
             {
                 ["viewId"] = IdValue(view.Id),
                 ["elementIds"] = ToJArray(elementIds),
                 ["categories"] = ToJArray(categories.Select(c => (long)(int)c)),
+                ["reset"] = reset,
                 ["settings"] = new JObject
                 {
                     ["color"] = args["color"] != null ? args["color"].DeepClone() : JValue.CreateNull(),
@@ -1437,7 +1443,8 @@ namespace RevitIntelligentChat.Plugin.Revit
             var doc = RequireDoc(app);
             var view = doc.GetElement(MakeId((long)payload["viewId"])) as View;
             if (view == null) throw new ToolFailure("View not found.");
-            var ogs = BuildOverrideSettings(doc, (JObject)payload["settings"]);
+            var reset = Bool(payload, "reset", false);
+            var settings = (JObject)payload["settings"];
             var appliedElements = 0;
             var appliedCategories = 0;
             List<string> warnings;
@@ -1446,12 +1453,14 @@ namespace RevitIntelligentChat.Plugin.Revit
                 foreach (var id in Ids(payload, "elementIds"))
                 {
                     if (doc.GetElement(MakeId(id)) == null) continue;
-                    view.SetElementOverrides(MakeId(id), ogs);
+                    var elementId = MakeId(id);
+                    view.SetElementOverrides(elementId, reset ? new OverrideGraphicSettings() : BuildOverrideSettings(doc, settings, view.GetElementOverrides(elementId)));
                     appliedElements++;
                 }
                 foreach (var id in Ids(payload, "categories"))
                 {
-                    view.SetCategoryOverrides(MakeId(id), ogs);
+                    var categoryId = MakeId(id);
+                    view.SetCategoryOverrides(categoryId, reset ? new OverrideGraphicSettings() : BuildOverrideSettings(doc, settings, view.GetCategoryOverrides(categoryId)));
                     appliedCategories++;
                 }
                 return 0;
